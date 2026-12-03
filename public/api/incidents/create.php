@@ -30,6 +30,32 @@ function normalizeDecimal(?string $value): string
     return str_replace(',', '.', trim((string)$value));
 }
 
+function normalizeEmergencyType(string $rawType): ?string
+{
+    $cleaned = strtolower(trim($rawType));
+    if ($cleaned === '') {
+        return null;
+    }
+
+    $aliases = [
+        'flood' => 'Flood',
+        'flooding' => 'Flood',
+        'fire' => 'Fire',
+        'landslide' => 'Landslide',
+        'road accident' => 'Road Accident',
+        'accident' => 'Road Accident',
+        'medical emergency' => 'Medical Emergency',
+        'medical' => 'Medical Emergency',
+        'storm/typhoon' => 'Storm/Typhoon',
+        'storm' => 'Storm/Typhoon',
+        'typhoon' => 'Storm/Typhoon',
+        'earthquake' => 'Earthquake',
+        'other' => 'Other',
+    ];
+
+    return $aliases[$cleaned] ?? null;
+}
+
 function detectUploadedImageMime(string $tmpPath, string $originalName): ?string
 {
     if (class_exists('finfo')) {
@@ -88,7 +114,8 @@ try {
     }
 
     // The existing frontend submits FormData.
-    $emergencyType = trim((string)($_POST['emergency_type'] ?? ''));
+    $rawEmergencyType = (string)($_POST['emergency_type'] ?? '');
+    $emergencyType = normalizeEmergencyType($rawEmergencyType);
     $description = trim((string)($_POST['description'] ?? ''));
     $personsRaw = $_POST['persons_affected'] ?? null;
     $latitudeRaw = isset($_POST['latitude']) ? normalizeDecimal((string)$_POST['latitude']) : null;
@@ -97,18 +124,7 @@ try {
         ? normalizeDecimal((string)$_POST['gps_accuracy'])
         : null;
 
-    $allowedTypes = [
-        'Flood',
-        'Fire',
-        'Landslide',
-        'Road Accident',
-        'Medical Emergency',
-        'Storm/Typhoon',
-        'Earthquake',
-        'Other'
-    ];
-
-    if (!in_array($emergencyType, $allowedTypes, true)) {
+    if ($emergencyType === null) {
         respond(422, [
             'success' => false,
             'message' => 'Please select a valid emergency type.'
